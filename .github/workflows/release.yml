@@ -1,0 +1,66 @@
+name: Test, build and release VX
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: prepare
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          version=$(node .github/version.cjs)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm test
+      - run: NODE_OPTIONS=--openssl-legacy-provider npm run build && test -s dist/index.html
+
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: vx-main-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Publish tested version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          tip=$(git rev-parse origin/main)
+          if git show-ref --verify --quiet "refs/tags/$VERSION"; then
+            tagged=$(git rev-list -1 "$VERSION")
+            if [[ "$tagged" != "$GITHUB_SHA" ]]; then
+              [[ "$tagged" == "$tip" && "$(git rev-parse "$tagged^")" == "$GITHUB_SHA" ]] || exit 0
+            fi
+          else
+            [[ "$tip" == "$GITHUB_SHA" ]] || exit 0
+            test "$(node .github/version.cjs)" = "$VERSION"
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add package.json package-lock.json
+            git diff --cached --quiet || git commit -m "Release VX $VERSION"
+            git tag "$VERSION"
+            git push --atomic origin HEAD:refs/heads/main "refs/tags/$VERSION"
+          fi
+          gh release view "$VERSION" >/dev/null 2>&1 ||
+            gh release create "$VERSION" --verify-tag --title "$VERSION" --generate-notes

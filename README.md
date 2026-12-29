@@ -73,8 +73,14 @@ Use Node 24, run `npm ci --ignore-scripts` and `npm test`, then run
 `NODE_OPTIONS=--openssl-legacy-provider npm run build` for a local Vue CLI 4
 build. Output stays in `dist/`. Building leaves the package version unchanged.
 
-For a stable release, update the package version and lock file together,
-commit, and publish the matching numeric Git tag. The
+GitHub Actions tests and builds pushes and pull requests. Once checks pass
+on the latest main commit, it publishes a numeric tag and GitHub Release.
+The default bump is one patch above the highest stable tag. To choose a
+higher version, run `npm version --no-git-tag-version 1.1.0` with the desired
+version and commit both package files. Pull with `git pull --ff-only` after
+an automatic version commit. You can retry from the Actions tab on main.
+
+The
 [vx-www-dist workflow](https://github.com/mathsgod/vx-www-dist/actions/workflows/publish.yml)
 checks for the newest stable tag hourly. Run it manually with the tag to
 publish immediately. It tests and builds the source in a read-only job, then
