@@ -35,6 +35,8 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency: vx-main-release
+    outputs:
+      version: ${{ steps.publish.outputs.version }}
     permissions:
       contents: write
     steps:
@@ -42,6 +44,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Publish tested version
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
@@ -64,3 +67,27 @@ jobs:
           fi
           gh release view "$VERSION" >/dev/null 2>&1 ||
             gh release create "$VERSION" --verify-tag --title "$VERSION" --generate-notes
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  distribution:
+    needs: release
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-latest
+    environment: vx-dist-publish
+    permissions: {}
+    steps:
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: ${{ vars.VX_DIST_CLIENT_ID }}
+          private-key: ${{ secrets.VX_DIST_PRIVATE_KEY }}
+          owner: mathsgod
+          repositories: vx-www-dist
+          permission-actions: write
+      - name: Trigger matching Composer distribution
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          gh api --method POST repos/mathsgod/vx-www-dist/actions/workflows/publish.yml/dispatches \
+            -f ref=main -f "inputs[version]=$VERSION"

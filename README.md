@@ -82,7 +82,7 @@ an automatic version commit. You can retry from the Actions tab on main.
 
 The
 [vx-www-dist workflow](https://github.com/mathsgod/vx-www-dist/actions/workflows/publish.yml)
-checks for the newest stable tag hourly. Run it manually with the tag to
-publish immediately. It tests and builds the source in a read-only job, then
-publishes the compiled files from a separate job with write access only to
-the distribution repository.
+receives the released tag immediately through the mathsgod-vx-release GitHub App.
+The main-only vx-dist-publish environment holds VX_DIST_CLIENT_ID (variable)
+and VX_DIST_PRIVATE_KEY (secret). The job requests Actions write access only
+for mathsgod/vx-www-dist. An hourly check picks up missed releases.
