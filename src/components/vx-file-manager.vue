@@ -201,8 +201,8 @@
                     class="upload-demo"
                     drag
                     :action="action"
+                    v-bind="uploadOptions"
                     multiple
-                    :headers="uploadHeaders"
                     :data="{ path: selectedPath }"
                     :on-success="onSuccessUpload"
                     :on-error="onErrorUpload"
@@ -431,6 +431,7 @@
 </style>
 
 <script>
+import { upload, usesPresigned } from "../services/upload";
 import "../assets/css/plugins/extensions/ext-component-tree.css";
 import "../assets/css/pages/app-file-manager.css";
 import PerfectScrollbar from "perfect-scrollbar";
@@ -473,8 +474,6 @@ export default {
       selectedFolder: [],
       selectedFile: [],
       file_uploader: false,
-      action: "",
-      uploadHeaders: null,
       type: null,
       search_text: "",
       nextSelectedFiles: [],
@@ -483,10 +482,6 @@ export default {
   },
   created() {
     this.reloadContent();
-    this.action = this.$vx.endpoint + "FileManager/uploadFile";
-/*     this.uploadHeaders = {
-      Authorization: "Bearer " + this.$vx.accessToken,
-    }; */
   },
   mounted() {
     new PerfectScrollbar(this.$refs.fileContent);
@@ -502,6 +497,12 @@ export default {
     },
   },
   computed: {
+    action() {
+      return usesPresigned(this.$vx) ? "" : this.$vx.endpoint + "FileManager/uploadFile";
+    },
+    uploadOptions() {
+      return usesPresigned(this.$vx) ? { httpRequest: this.uploadFile } : {};
+    },
     displayFolders() {
       let folders = this.folders;
 
@@ -652,16 +653,35 @@ export default {
     inputFile(path) {
       this.$emit("input", path);
     },
-    onErrorUpload(err) {
-      console.log(err);
-      this.$message.error("upload failed!");
+    uploadFile(options) {
+      const context = { source: "manager", path: options.data.path };
+      const task = upload(this.$vx, options.file, context, percent => options.onProgress({ percent }));
+      let removed = false;
+      task.promise.then(
+        data => { if (!removed) options.onSuccess({ data }); },
+        error => { if (!removed) options.onError(error); }
+      );
+      return {
+        abort() {
+          removed = true;
+          task.abort();
+        },
+      };
     },
-    onSuccessUpload(response, file, fileList) {
-      console.log("upload success", response.data.path, file, fileList);
-      this.nextSelectedFiles.push(response.data.path);
-
-      this.reloadContent();
-      //this.$refs.uploads.clearFiles();
+    refreshAfterBatch(files) {
+      // reloadContent closes the uploader, so wait for the last transfer.
+      if (!files.some(file => ["ready", "uploading"].includes(file.status))) {
+        this.reloadContent();
+      }
+    },
+    onErrorUpload(error, file, files) {
+      this.$message.error("Upload failed");
+      this.refreshAfterBatch(files);
+    },
+    onSuccessUpload(response, file, files) {
+      const data = response.data || response;
+      this.nextSelectedFiles.push(data.path);
+      this.refreshAfterBatch(files);
     },
     async listFiles(type) {
       this.type = type;

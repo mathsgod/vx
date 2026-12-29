@@ -22,3 +22,61 @@ npm run lint
 
 ### Customize configuration
 See [Configuration Reference](https://cli.vuejs.org/config/).
+
+## Presigned uploads
+
+Keep `config.upload_mode` absent or set it to `direct` in the VX bootstrap
+response for existing multipart uploads. Set it to `presigned` only after the
+API and form handlers below are deployed. Unknown modes and failed presigned
+requests stop the upload. The client never retries these as multipart uploads.
+
+### API contract
+
+1. VX sends an authenticated JSON POST to `/FileManager/presignUpload` relative
+   to the configured API endpoint. File Manager sends the following fields.
+
+   ```json
+   {"source":"manager","path":"/gallery","name":"photo.jpg","size":12345,"content_type":"image/jpeg"}
+   ```
+
+   Forms use `"source":"form"` with `action` and `field` in place of `path`.
+   The server must authorize the destination and choose a unique staging key.
+   Return HTTP 200 with a JSON body like this.
+
+   ```json
+   {"upload_id":"opaque-id","url":"https://bucket.example.test/key?signature=example","headers":{"Content-Type":"image/jpeg"}}
+   ```
+
+2. The browser sends the raw file via HTTPS PUT without the API client's
+   cookies or authorization header. Set R2 CORS to allow the frontend origin,
+   PUT and the signed request headers. Use a short-lived URL. Keep storage
+   credentials on the server.
+3. VX posts `{"upload_id":"opaque-id"}` to `/FileManager/completeUpload`.
+   Check ownership, destination, actual size and content before accepting
+   the object. Return a 2xx JSON response such as `{"path":"/gallery/photo.jpg"}`.
+   Reject invalid files and expire abandoned staging objects. File Manager
+   refreshes after the batch finishes.
+4. Forms send the original JSON fields plus `"vx_uploads":{"photos":["opaque-id"]}`
+   to the form action. Each field holds an ordered array of completed IDs.
+   Validate ownership, action and field when consuming the IDs. Existing
+   PHP handlers reading uploaded files need to support this contract first.
+
+For R2-only deployments, reject multipart file writes server-side too.
+This option covers File Manager and file inputs handled by vx-form.
+Independent upload widgets need their own integration.
+
+Run `node --test tests/upload.test.js` to exercise the mocked upload workflow.
+
+## Publishing the frontend
+
+Use Node 24, run `npm ci --ignore-scripts` and `npm test`, then run
+`NODE_OPTIONS=--openssl-legacy-provider npm run build` for a local Vue CLI 4
+build. Output stays in `dist/`. Building leaves the package version unchanged.
+
+For a stable release, update the package version and lock file together,
+commit, and publish the matching numeric Git tag. The
+[vx-www-dist workflow](https://github.com/mathsgod/vx-www-dist/actions/workflows/publish.yml)
+checks for the newest stable tag hourly. Run it manually with the tag to
+publish immediately. It tests and builds the source in a read-only job, then
+publishes the compiled files from a separate job with write access only to
+the distribution repository.

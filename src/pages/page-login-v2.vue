@@ -58,7 +58,7 @@
 
             <div class="form-group">
               <div class="d-flex justify-content-between">
-                <router-link to="/forgot_password"
+                <router-link v-if="!$vx.config.disable_forgot_password" to="/forgot_password"
                   ><small>Forgot Password?</small></router-link
                 >
               </div>

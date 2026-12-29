@@ -1,11 +1,11 @@
 {
   "name": "@mathsgod/vx",
-  "version": "0.1.154",
+  "version": "1.0.0",
   "scripts": {
     "serve": "vue-cli-service serve",
     "build": "vue-cli-service build --mode production",
     "lint": "vue-cli-service lint",
-    "prebuild": "npm version patch"
+    "test": "node --test tests/upload.test.js"
   },
   "dependencies": {
     "@fancyapps/ui": "^4.0.9",

@@ -1,6 +1,7 @@
 module.exports = {
     runtimeCompiler: true,
     publicPath: "",
-    outputDir: "./../puxt-vx/www",
+    outputDir: "dist",
+    productionSourceMap: false,
 
 }

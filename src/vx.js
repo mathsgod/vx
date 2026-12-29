@@ -31,7 +31,7 @@ class VX {
             throw data.error.message;
         }
 
-        this.version = data.version;
+        this.version = data.version || [];
         this.version.push({
             name: "vx",
             value: package_json.version
@@ -45,6 +45,9 @@ class VX {
         this.language = data.language;
 
         this.config = data.config;
+        this.config.login = data.config.login || { version: data.config.login_version || "v1" };
+        this.config.js = (data.config.js || []).filter(Boolean);
+        this.config.css = (data.config.css || []).filter(Boolean);
 
         this.me = data.me;
 
