@@ -40,22 +40,22 @@ requests stop the upload. The client never retries these as multipart uploads.
    ```
 
    Forms use `"source":"form"` with `action` and `field` in place of `path`.
-   The server must authorize the destination and choose a unique staging key.
+   The server must authorize the destination and choose the final object key.
    Return HTTP 200 with a JSON body like this.
 
    ```json
-   {"upload_id":"opaque-id","url":"https://bucket.example.test/key?signature=example","headers":{"Content-Type":"image/jpeg"}}
+   {"upload_id":"opaque-id","url":"https://bucket.example.test/key?signature=example","headers":{"Content-Type":"image/jpeg","If-None-Match":"*","x-amz-meta-vx":"opaque-marker"}}
    ```
 
 2. The browser sends the raw file via HTTPS PUT without the API client's
    cookies or authorization header. Set R2 CORS to allow the frontend origin,
-   PUT and the signed request headers. Use a short-lived URL. Keep storage
+   PUT, Content-Type, If-None-Match and x-amz-meta-vx. Use a short-lived URL. Keep storage
    credentials on the server.
 3. VX posts `{"upload_id":"opaque-id"}` to `/FileManager/completeUpload`.
-   Check ownership, destination, actual size and content before accepting
-   the object. Return a 2xx JSON response such as `{"path":"/gallery/photo.jpg"}`.
-   Reject invalid files and expire abandoned staging objects. File Manager
-   refreshes after the batch finishes.
+   Check ownership, destination, size and the upload marker via HEAD. Return a 2xx JSON response such as `{"path":"/gallery/photo.jpg"}`.
+   On public buckets the file is accessible as soon as PUT succeeds, even
+   without confirmation. HEAD does not inspect file contents. Only allow
+   trusted publishers. File Manager refreshes after the batch finishes.
 4. Forms send the original JSON fields plus `"vx_uploads":{"photos":["opaque-id"]}`
    to the form action. Each field holds an ordered array of completed IDs.
    Validate ownership, action and field when consuming the IDs. Existing

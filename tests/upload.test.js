@@ -13,7 +13,7 @@ function setup({ sign = 200, put = 200, complete = 200, url = "https://example.t
       async post(path, body) {
         calls.push({ path, body });
         if (path === "/FileManager/presignUpload") {
-          return { status: sign, data: { upload_id: String(++count), url, headers: { "Content-Type": file.type } } };
+          return { status: sign, data: { upload_id: String(++count), url, headers: { "Content-Type": file.type, "If-None-Match": "*", "x-amz-meta-vx": "test" } } };
         }
         assert.equal(path, "/FileManager/completeUpload");
         return { status: complete, data: { path: "/gallery/a.png" } };
@@ -30,7 +30,7 @@ function setup({ sign = 200, put = 200, complete = 200, url = "https://example.t
     setRequestHeader(k, v) { this.headers[k] = v; }
     send(body) {
       assert.equal(this.withCredentials, false);
-      assert.deepEqual(this.headers, { "Content-Type": file.type });
+      assert.deepEqual(this.headers, { "Content-Type": file.type, "If-None-Match": "*", "x-amz-meta-vx": "test" });
       calls.push({ path: "PUT", body });
       this.upload.onprogress({ lengthComputable: true, loaded: 24, total: 24 });
       this.status = put;

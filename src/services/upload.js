@@ -37,7 +37,7 @@ function upload(vx, file, context, progress = () => {}) {
       xhr.timeout = 900000;
       let hasType = false;
       for (const [name, value] of Object.entries(headers)) {
-        if (!/^(content-type|content-disposition|cache-control|x-amz-[a-z0-9-]+)$/i.test(name)) {
+        if (!/^(content-type|if-none-match|content-disposition|cache-control|x-amz-[a-z0-9-]+)$/i.test(name)) {
           throw new Error("Unsupported upload header");
         }
         if (name.toLowerCase() === "content-type") hasType = true;
