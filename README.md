@@ -131,3 +131,11 @@ cards, lists, actions, tabs and local tables using Element UI and Vue Router.
 Run `npm test` for the dispatcher, form, table, asset loading, authentication
 and upload checks. Use `NODE_OPTIONS=--openssl-legacy-provider npm run build`
 for the production bundle on Node 24.
+
+## Icons
+
+Use `<vx-icon :icon="item.icon" />` for module icons and `<vx-icon name="heart" />` for legacy Feather SVGs. The distinction matters for names such as `list` that exist in both fonts. Menu icons are decorative and should accompany a visible label.
+
+- Bare names such as `add` and `list` use Material Icons. Quasar prefixes `o_`, `r_`, `s_` and `t_` select outlined, round, sharp and two-tone fonts. Symbols names such as `sym_o_person` use their Material Icons equivalents.
+- Font Awesome 5 classes such as `fas fa-user` and Element UI classes such as `el-icon-user` use the bundled CSS fonts. Missing menu icons default to a link.
+- Schema pages accept `q-icon` and `vx-icon` with a `name` prop, including in table cells. Set `icon` on a schema `q-btn` or `el-button` to prepend an icon to its label.

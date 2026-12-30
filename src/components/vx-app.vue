@@ -356,7 +356,7 @@
                 :key="index"
                 :to="dd.link"
               >
-                <i class="mr-50" :class="dd.icon"></i>
+                <vx-icon class="mr-50" :icon="dd.icon" />
                 {{ dd.label }}</router-link
               >
               <router-link class="dropdown-item" to="/User/setting"

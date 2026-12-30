@@ -62,8 +62,8 @@ export default {
         } });
         return cmp === "el-table" ? table : h("el-card", { key, props: { header: props.title, shadow: "never" } }, [table]);
       }
-      if (cmp === "q-icon") {
-        return h("i", { key, class: "material-icons", attrs: { "aria-hidden": "true" } }, [String(resolve(props.name) || "")]);
+      if (cmp === "q-icon" || cmp === "vx-icon") {
+        return h("vx-icon", { key, class: props.class, props: { icon: resolve(props.name ?? props.icon) } });
       }
       if (cmp === "q-list") {
         const items = listRows(node);
@@ -86,15 +86,20 @@ export default {
       const data = { key, props: componentProps(entry, props, resolve), class: [props.class, layout[cmp]], on: {} };
       if (cmp === "q-card") data.props.shadow = "never";
       if (cmp === "q-item-label" && props.caption) data.class.push("small text-muted");
+      const content = nested();
+      if (!content.length && props.label != null) content.push(String(resolve(props.label)));
       if (cmp === "q-btn" || cmp === "el-button") {
         const to = resolve(props.to);
         if (typeof to === "string" && (localPath(to) || /^[\w-]+$/.test(to))) {
           data.on.click = () => this.$router.push(to);
         }
         if (cmp === "q-btn") Object.assign(data.props, { type: props.color, plain: props.outline, round: props.rounded });
+        const icon = resolve(props.icon);
+        if (icon) {
+          delete data.props.icon;
+          content.unshift(h("vx-icon", { class: content.length ? "mr-50" : "", props: { icon } }));
+        }
       }
-      const content = nested();
-      if (!content.length && props.label != null) content.push(String(resolve(props.label)));
       return h(entry.component, data, content);
     };
     return h("div", { class: "vx-schema" }, this.nodes.map((node, i) => renderNode(node, {}, i)));

@@ -5,7 +5,7 @@
       @click.prevent="$emit('selected', index)"
       :class="{ active: active }"
     >
-      <i v-if="icon" class="mr-1" :class="icon"></i>
+      <vx-icon v-if="icon" class="mr-1" :icon="icon" />
       <span class="font-weight-bold"><slot></slot></span>
     </a>
   </li>

@@ -89,17 +89,6 @@
           >
             Sign in
           </button>
-
-          <div class="d-flex flex-column align-items-end">
-            <el-link @click="show_version = !show_version">version</el-link>
-
-            <div v-if="show_version">
-              <el-table :data="version" :show-header="false" size="mini">
-                <el-table-column prop="name"></el-table-column>
-                <el-table-column prop="value"></el-table-column>
-              </el-table>
-            </div>
-          </div>
         </div>
       </div>
       <!-- /Login v1 -->
@@ -115,8 +104,6 @@ export default {
       form: {},
       company: null,
       remember_me: false,
-      version: {},
-      show_version: false,
       bio_login: false,
       need_code: false,
       allow_remember_me: false,
@@ -125,7 +112,6 @@ export default {
   created() {
     this.allow_remember_me = this.$vx.config.allow_remember_me;
     this.company = this.$vx.config.company;
-    this.version = this.$vx.version;
     if (this.remember_me) {
       if (localStorage.getItem("username")) {
         this.form.username = localStorage.getItem("username");

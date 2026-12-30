@@ -1,10 +1,10 @@
 <template>
   <li :class="{ 'has-sub': submenu, active: isActive(), open: isOpen() }">
     <template v-if="submenu">
-      <a class="d-flex align-items-center" href="javascript:void(0)"
-        ><i :class="icon" aria-hidden="true">{{ materialIcon }}</i
-        ><span class="menu-title text-truncate">{{ value.label }}</span></a
-      >
+      <a class="d-flex align-items-center" href="javascript:void(0)">
+        <vx-icon :icon="value.icon" />
+        <span class="menu-title text-truncate">{{ value.label }}</span>
+      </a>
       <ul class="menu-content">
         <nav-item
           v-for="(m, index) in submenu"
@@ -15,8 +15,9 @@
       </ul>
     </template>
     <template v-else>
-      <router-link :to="value.link" class="d-flex align-items-center"
-        ><i :class="icon" aria-hidden="true">{{ materialIcon }}</i><span class="menu-item">{{ value.label }}</span>
+      <router-link :to="value.link" class="d-flex align-items-center">
+        <vx-icon :icon="value.icon" />
+        <span class="menu-item">{{ value.label }}</span>
       </router-link>
     </template>
   </li>
@@ -44,15 +45,6 @@ export default {
     submenu() {
       const items = this.value.submenu || this.value.menus;
       return items?.length ? items : null;
-    },
-    materialIcon() {
-      const match = /^(?:sym_)?o_(\w+)$/.exec(this.value.icon || "");
-      if (!match) return "";
-      const fallback = { package: "inventory_2", database: "storage", php: "code", data_table: "table_chart" };
-      return fallback[match[1]] || match[1];
-    },
-    icon() {
-      return this.materialIcon ? "material-icons-outlined" : this.value.icon ?? "fa fa-link";
     },
   },
   watch: {
@@ -101,3 +93,32 @@ export default {
   },
 };
 </script>
+
+<style>
+/* Keep text aligned across icon families and desktop/overlay menu layouts. */
+#main-menu-navigation .vx-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin-right: 1rem;
+  font-size: 20px;
+}
+#main-menu-navigation .vx-icon::before {
+  font-size: inherit;
+}
+#main-menu-navigation .menu-content > li {
+  margin-left: 0;
+}
+#main-menu-navigation .menu-content .menu-content > li > a {
+  padding-left: 25px;
+}
+#main-menu-navigation .menu-content .vx-icon {
+  font-size: 18px;
+}
+#main-menu-navigation .menu-content .menu-content .vx-icon {
+  font-size: 16px;
+}
+</style>

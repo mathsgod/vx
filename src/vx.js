@@ -4,7 +4,6 @@ import { register } from './renderer/registry';
 import axios from 'axios';
 import { useRegistration } from '@web-auth/webauthn-helper';
 import { useLogin } from '@web-auth/webauthn-helper';
-import package_json from './../package.json';
 
 import Model from "./model.js";
 class VX {
@@ -35,12 +34,6 @@ class VX {
             throw new Error("Could not load VX settings");
         }
 
-        this.version = data.version || [];
-        this.version.push({
-            name: "vx",
-            value: package_json.version
-        });
-
         this.logined = data.logined;
 
         this.menus = data.menus;
@@ -49,7 +42,7 @@ class VX {
         this.language = data.language;
 
         this.config = data.config;
-        this.config.login = data.config.login || { version: data.config.login_version || "v1" };
+        this.config.login = data.config.login || { version: data.config.login_layout || data.config.login_version || "v1" };
         this.config.js = assetList(data.config.js);
         this.config.css = assetList(data.config.css);
 

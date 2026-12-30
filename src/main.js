@@ -95,7 +95,8 @@ Vue.component("vx-avatar", () => import("./components/vx-avatar"));
 Vue.component("vx-nav", () => import("./components/vx-nav"));
 Vue.component("vx-nav-item", () => import("./components/vx-nav-item"));
 
-Vue.component("vx-icon", () => import("./components/vx-icon"));
+import VxIcon from "./components/vx-icon";
+Vue.component("vx-icon", VxIcon);
 Vue.component("vx-button", () => import("./components/vx-button"));
 
 Vue.component("vue", () => import("./components/vue"))
