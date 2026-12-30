@@ -3,6 +3,7 @@
     <template v-if="ready">
       <router-view></router-view>
     </template>
+    <el-alert v-else-if="failed" title="Could not load the CMS. Refresh the page to retry." type="error" :closable="false" />
     <template v-else> loading... </template>
   </div>
 </template>
@@ -12,6 +13,7 @@ export default {
   data() {
     return {
       ready: false,
+      failed: false,
       logined: false,
       version: "v1",
     };
@@ -32,7 +34,7 @@ export default {
     try {
       await this.$vx.init(resp);
     } catch (e) {
-      this.$alert(e.response.statusText, { type: "error" });
+      this.failed = true;
       return;
     }
 
@@ -41,8 +43,10 @@ export default {
 
     this.logined = this.$vx.logined;
 
-    //load js
-    await this.$vx.loadJS();
+    const failedScripts = await this.$vx.loadJS();
+    if (failedScripts.length) {
+      this.$message.warning("Failed to load scripts: " + failedScripts.join(", "));
+    }
 
     this.ready = true;
     this.$vx.setRouter(this.$router);

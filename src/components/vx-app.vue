@@ -531,7 +531,7 @@
             </div>
           </div -->
         </div>
-        <div class="content-body" ref="content" v-loading="loading"></div>
+        <page-content class="content-body" v-loading="loading" :view="view" />
       </div>
     </div>
     <!-- END: Content-->
@@ -561,6 +561,8 @@
 </template>
 
 <script>
+import PageContent from "../renderer/PageContent";
+import { pageHeaders, pageResponse } from "../renderer/dispatcher";
 import NavItem from "./nav-item";
 import VxCustomizer from "./vx-customizer";
 export default {
@@ -589,10 +591,12 @@ export default {
       navbar: null,
       favs: [],
       loading: false,
+      view: null,
     };
   },
   components: {
     NavItem,
+    PageContent,
     VxCustomizer,
   },
   created() {
@@ -613,7 +617,6 @@ export default {
       this.navbarType = this.me.style.navbar_type || "static";
       this.footerType = this.me.style.footer_type || "static";
       this.menuCollapsed = this.me.style.collapsible || false;
-      console.log(this.me);
     }
 
     if (this.menuCollapsed) {
@@ -630,7 +633,6 @@ export default {
 
     this.navbar = this.$vx.navbar ?? {};
 
-    console.log("route path", this.$route.path);
     this.$vx.setRoute(this.$route);
   },
   async mounted() {
@@ -647,6 +649,8 @@ export default {
     });
 
     this.loadNavbarType();
+    // Hydrating saved preferences must never write them back on a page load.
+    this.$nextTick(() => { this.preferencesReady = true; });
 
     await this.renderContent(this.$route.fullPath);
   },
@@ -660,13 +664,13 @@ export default {
       }
     },
     navbarColor() {
-      this.$vx.setNavbarColor(this.navbarColor);
+      if (this.preferencesReady) this.$vx.setNavbarColor(this.navbarColor);
     },
     menuCollapsed() {
       window.$(".modern-nav-toggle").trigger("click");
       window.$(".main-menu").trigger("mouseleave");
 
-      this.$vx.setCollapsible(this.menuCollapsed);
+      if (this.preferencesReady) this.$vx.setCollapsible(this.menuCollapsed);
     },
     layoutName() {
       let mainMenu = window.$(this.$refs.mainMenu);
@@ -699,7 +703,7 @@ export default {
         navbar.removeClass("navbar-dark").addClass("navbar-light");
       }
 
-      this.$vx.setLayout(this.layoutName);
+      if (this.preferencesReady) this.$vx.setLayout(this.layoutName);
     },
     footerType() {
       let footer = window.$(this.$refs.footer);
@@ -765,29 +769,21 @@ export default {
       this.$router.push("/");
     },
     async renderContent(path) {
-      let content_el = this.$refs.content;
-      while (content_el.firstChild) {
-        content_el.removeChild(content_el.firstChild);
-      }
-
+      const request = this.pageRequest = {};
+      this.view = null;
       this.breadcrumb = [];
       this.title = "";
       this.loading = true;
-      let resp;
       try {
-        resp = await this.$vx.get(path, {
-          headers: {
-            Accept: "text/html",
-          },
-        });
-        this.loading = false;
-      } catch (e) {
-        window.$(this.$refs.content).html(e);
-        this.loading = false;
-        return;
+        const response = await this.$vx.get(path, { headers: pageHeaders });
+        if (request !== this.pageRequest) return;
+        this.view = pageResponse(response);
+      } catch {
+        if (request !== this.pageRequest) return;
+        this.view = { kind: "error", message: "Could not load the page." };
+      } finally {
+        if (request === this.pageRequest) this.loading = false;
       }
-
-      let content = "";
 
       let paths = this.$route.path.split("/");
 
@@ -795,49 +791,11 @@ export default {
       this.title = this.$i18n.t(this.title);
 
       if (paths.length > 2) {
-        if (paths[paths.length - 1] == "view") {
-          this.breadcrumb.push({
-            to: "/" + paths[1],
-            label: this.$i18n.t(paths[1]),
-          });
-        } else {
-          if (paths.length == 4) {
-            this.breadcrumb.push({
-              to: "/" + paths[1] + "/" + paths[2] + "/view",
-              label: this.$i18n.t(paths[1]),
-            });
-          } else {
-            this.breadcrumb.push({
-              to: "/" + paths[1],
-              label: this.$i18n.t(paths[1]),
-            });
-          }
-        }
+        this.breadcrumb.push({
+          to: "/" + paths[1],
+          label: this.$i18n.t(paths[1]),
+        });
       }
-
-      if (resp.headers["content-type"].indexOf("text/html") >= 0) {
-        content = resp.data;
-      } else {
-        let status = resp.status;
-
-        if (status == 301 || status == 302 || status == 303) {
-          //redirect
-          this.$router.push(resp.location);
-          return;
-        }
-        if (status >= 500) {
-          if (resp.data.error) {
-            content = `<vue><el-alert type='error' title='${resp.data.error.message}'></el-alert></vue>`;
-          } else {
-            content = "500 error";
-          }
-
-          window.$(this.$refs.content).html(content);
-          return;
-        }
-      }
-
-      window.$(this.$refs.content).html(content);
     },
     async changeLanguage(language) {
       await this.$vx.setSelectedLanguage(language);

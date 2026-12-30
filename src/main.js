@@ -197,28 +197,39 @@ new Vue({
 
 
 
-let init_vue = function (element) {
-  var nodes = element.querySelectorAll("r-table, card, vue, vx-tabs, el-card, vx-card, vx-form, vx-form-table, vx-view, el-table, el-link, router-link, vx-table, el-menu, vx-dialog-button");
-  nodes.forEach(node => {
-    new Vue({
-      i18n: i18n,
-      router,
-      el: node
-    });
-  });
+const legacyRoots = new Set();
+const legacySelector = "r-table, card, vue, vx-tabs, el-card, vx-card, vx-form, vx-form-table, vx-view, el-table, el-link, router-link, vx-table, el-menu, vx-dialog-button";
+
+function mountLegacy(node) {
+  // Vue replaces a mounted template and its children. Their original elements
+  // may still be in the observer's static node list.
+  if (!node.isConnected || node.__vue__) return;
+  legacyRoots.add(new Vue({ i18n, router, el: node }));
+}
+
+function initLegacy(element) {
+  if (element.matches?.(legacySelector)) mountLegacy(element);
+  else element.querySelectorAll(legacySelector).forEach(mountLegacy);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  console.log("content loaded");
-  let observer = new MutationObserver(mutationList => {
-    mutationList.forEach(record => {
-      init_vue(record.target);
-    });
+  const observer = new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.nodeType === Node.ELEMENT_NODE) initLegacy(node);
+      }
+    }
+    // Legacy roots are independent Vue instances, outside the router's lifecycle.
+    for (const vm of legacyRoots) {
+      if (!vm.$el.isConnected) {
+        legacyRoots.delete(vm);
+        vm.$destroy();
+      }
+    }
   });
-  observer.observe(document.body, { attributes: false, childList: true, subtree: true });
-  init_vue(document);
+  observer.observe(document.body, { childList: true, subtree: true });
+  initLegacy(document);
 });
-
 
 window.Vue = Vue;
 

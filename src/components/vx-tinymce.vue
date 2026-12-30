@@ -50,7 +50,7 @@ export default {
 
   data() {
     return {
-      localValue: this.value,
+      localValue: this.value ?? "",
       mceInit: {},
       showFM: false,
       editor: null,
@@ -125,7 +125,7 @@ export default {
   },
   watch: {
     value() {
-      this.localValue = this.value;
+      this.localValue = this.value ?? "";
     },
     localValue() {
       this.$emit("input", this.localValue);

@@ -1,13 +1,13 @@
 <template>
-  <li :class="{ 'has-sub': value.submenu, active: isActive(), open: isOpen() }">
-    <template v-if="value.submenu">
+  <li :class="{ 'has-sub': submenu, active: isActive(), open: isOpen() }">
+    <template v-if="submenu">
       <a class="d-flex align-items-center" href="javascript:void(0)"
-        ><i :class="icon"></i
+        ><i :class="icon" aria-hidden="true">{{ materialIcon }}</i
         ><span class="menu-title text-truncate">{{ value.label }}</span></a
       >
       <ul class="menu-content">
         <nav-item
-          v-for="(m, index) in value.submenu"
+          v-for="(m, index) in submenu"
           :key="index"
           :value="m"
           ref="nav_item"
@@ -16,7 +16,7 @@
     </template>
     <template v-else>
       <router-link :to="value.link" class="d-flex align-items-center"
-        ><i :class="icon"></i><span class="menu-item">{{ value.label }}</span>
+        ><i :class="icon" aria-hidden="true">{{ materialIcon }}</i><span class="menu-item">{{ value.label }}</span>
       </router-link>
     </template>
   </li>
@@ -41,8 +41,18 @@ export default {
     this.$forceUpdate();
   },
   computed: {
+    submenu() {
+      const items = this.value.submenu || this.value.menus;
+      return items?.length ? items : null;
+    },
+    materialIcon() {
+      const match = /^(?:sym_)?o_(\w+)$/.exec(this.value.icon || "");
+      if (!match) return "";
+      const fallback = { package: "inventory_2", database: "storage", php: "code", data_table: "table_chart" };
+      return fallback[match[1]] || match[1];
+    },
     icon() {
-      return this.value.icon ?? "fa fa-link";
+      return this.materialIcon ? "material-icons-outlined" : this.value.icon ?? "fa fa-link";
     },
   },
   watch: {
@@ -53,7 +63,7 @@ export default {
   },
   methods: {
     isActive() {
-      if (!this.value.submenu) {
+      if (!this.submenu) {
         return this.$route.path == this.value.link;
       }
       return false;
@@ -69,7 +79,7 @@ export default {
           }
         }
 
-        if (this.$route.path.substr(0, this.value.link.length) == this.value.link) {
+        if (this.$route.path.substr(0, (this.value.link || "").length) == this.value.link) {
           return true;
         }
 

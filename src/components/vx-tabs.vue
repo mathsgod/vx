@@ -4,18 +4,21 @@
       <slot></slot>
     </ul>
     <div class="tab-content">
-      <div
+      <page-content
         class="tab-pane active"
         role="tabpanel"
-        ref="content"
+        :view="view"
         v-loading="loading"
-      ></div>
+      />
     </div>
   </div>
 </template>
 
 <script>
+import PageContent from "../renderer/PageContent";
+import { pageHeaders, pageResponse } from "../renderer/dispatcher";
 export default {
+  components: { PageContent },
   props: {
     type: {
       type: String,
@@ -25,6 +28,7 @@ export default {
   data() {
     return {
       loading: false,
+      view: null,
     };
   },
 
@@ -57,23 +61,16 @@ export default {
       } else {
         link = url;
       }
+      const request = this.tabRequest = {};
+      this.view = null;
       this.loading = true;
-
       try {
-        let { data } = await this.$vx.get(link);
-        this.loading = false;
-
-        if (data.error) {
-          this.$message.error(data.error.message);
-
-          return;
-        }
-
-        window.$(this.$refs.content).html(data);
-      } catch (e) {
-        this.loading = false;
-        this.$alert(e, { type: "error" });
-        return;
+        const response = await this.$vx.get(link, { headers: pageHeaders });
+        if (request === this.tabRequest) this.view = pageResponse(response);
+      } catch {
+        if (request === this.tabRequest) this.view = { kind: "error", message: "Could not load this tab." };
+      } finally {
+        if (request === this.tabRequest) this.loading = false;
       }
     },
     getClass() {

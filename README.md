@@ -86,3 +86,48 @@ receives the released tag immediately through the mathsgod-vx-release GitHub App
 The main-only vx-dist-publish environment holds VX_DIST_CLIENT_ID (variable)
 and VX_DIST_PRIVATE_KEY (secret). The job requests Actions write access only
 for mathsgod/vx-www-dist. An hourly check picks up missed releases.
+
+## Rendering pages in VX 1.1
+
+Top-level pages and lazy tabs send `Accept: application/vnd.puxt-vx.schema+json, text/html`.
+The dispatcher uses the response content type and the structure of the body.
+Existing `text/html` pages keep their Twig output, Vue mount points and inline
+scripts. Only trusted application endpoints should return this HTML.
+Schema responses can use the vendor media type or `application/json` and
+contain a node or an array of nodes. Ordinary record data, an empty body
+or an HTTP error produces a visible message. Data requests and named
+entries keep the JSON contract.
+
+Each node declares exactly one of `$cmp`, `$el` and `$formkit`. Child text is
+rendered as text. Bindings read paths such as `$row.body` and `$form.email`.
+Expressions, event attributes and remote Vue component URLs are unsupported.
+Use `window.vx.registerSchemaComponent(name, component, allowedProps)` from
+trusted application JS to register a local Vue component.
+
+```json
+[
+  {"$cmp":"el-card","props":{"header":"Contact"},"children":[
+    {"$formkit":"vxForm","action":"/Profile","changes-only":true,"children":[
+      {"$formkit":"el-input","name":"email","label":"Email","validation":"required|email"}
+    ]}
+  ]}
+]
+```
+
+Forms support text, password, numbers, options, switches, dates, trees,
+TinyMCE and direct file inputs. The form action must be a local API path.
+An unsupported field disables submit. The server remains responsible for
+authorization and validation. An iframe preview runs in a sandbox with
+scripts and network resources blocked by its content policy.
+
+For paginated data, use `vx-table` with a module query and `vx-column` children.
+The client preserves explicit fields, sort and relation parameters. It sends
+the visible fields, filters and pagination to the model endpoint. A row action
+requires both an enabled action column and the corresponding server flag
+(`__canRead`, `__canUpdate` or `__canDelete`). Element tables also accept local
+data and expandable columns. The built-in Quasar adapters cover common
+cards, lists, actions, tabs and local tables using Element UI and Vue Router.
+
+Run `npm test` for the dispatcher, form, table, asset loading, authentication
+and upload checks. Use `NODE_OPTIONS=--openssl-legacy-provider npm run build`
+for the production bundle on Node 24.

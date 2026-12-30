@@ -1,3 +1,6 @@
+import { assetList, loadScripts } from './services/assets';
+import { authRequest } from './services/auth-request';
+import { register } from './renderer/registry';
 import axios from 'axios';
 import { useRegistration } from '@web-auth/webauthn-helper';
 import { useLogin } from '@web-auth/webauthn-helper';
@@ -6,6 +9,7 @@ import package_json from './../package.json';
 import Model from "./model.js";
 class VX {
     endpoint;
+    registerSchemaComponent = register;
 
     async init(config) {
         this.accessToken = "";
@@ -26,9 +30,9 @@ class VX {
             headers: headers
         });
 
-        let { data } = await this.get("/");
-        if (data.error) {
-            throw data.error.message;
+        let { data, status } = await this.get("/");
+        if (status !== 200 || !data?.config) {
+            throw new Error("Could not load VX settings");
         }
 
         this.version = data.version || [];
@@ -46,8 +50,8 @@ class VX {
 
         this.config = data.config;
         this.config.login = data.config.login || { version: data.config.login_version || "v1" };
-        this.config.js = (data.config.js || []).filter(Boolean);
-        this.config.css = (data.config.css || []).filter(Boolean);
+        this.config.js = assetList(data.config.js);
+        this.config.css = assetList(data.config.css);
 
         this.me = data.me;
 
@@ -89,38 +93,18 @@ class VX {
         };
     }
 
-    loadJS() {
-
-        let scripts = this.config.js.map((url) => {
-            return window.$.getScript(url);
-        });
-
-        return new Promise((resolve) => {
-            window.$.when(...scripts).done(resolve);
-        });
-
+    async loadJS() {
+        return loadScripts(this.config.js, options => window.$.ajax(options));
     }
 
     loadCSS() {
 
-        for (let css of this.config.css) {
-
-            new Promise((resolve, reject) => {
-
-                let link = document.createElement('link');
-                link.href = css;
-                link.rel = 'stylesheet';
-
-                link.onload = () => resolve(link);
-                link.onerror = () => reject(`Style load error for ${css}`);
-
-                document.head.append(link);
-
-
-            });
-
+        for (const css of this.config.css) {
+            const link = document.createElement("link");
+            link.href = css;
+            link.rel = "stylesheet";
+            document.head.append(link);
         }
-
     }
 
     async reload() {
@@ -212,56 +196,29 @@ class VX {
         return data;
     }
 
-    async get(url, config) {
-        let u = this.processUrl(url);
-        let resp = await this.axios.get(u, config);
-
-        if (resp.status == 401) {
-            await this.renewAccessToken();
-            return this.get(u, config);
-        }
-
-        return resp;
+    get(url, config) {
+        const path = this.processUrl(url);
+        return authRequest(this, path, () => this.axios.get(path, config));
     }
 
-    async post(url, data, config) {
-        let u = this.processUrl(url);
-        let resp = await this.axios.post(u, data, config);
-        if (resp.status == 401) {
-            await this.renewAccessToken();
-            return this.post(u, data, config);
-        }
-        return resp;
+    post(url, data, config) {
+        const path = this.processUrl(url);
+        return authRequest(this, path, () => this.axios.post(path, data, config));
     }
 
-    async put(url, data, config) {
-        let u = this.processUrl(url);
-        let resp = await this.axios.put(u, data, config);
-        if (resp.status == 401) {
-            await this.renewAccessToken();
-            return this.put(u, data, config);
-        }
-        return resp;
+    put(url, data, config) {
+        const path = this.processUrl(url);
+        return authRequest(this, path, () => this.axios.put(path, data, config));
     }
 
-    async patch(url, data, config) {
-        let u = this.processUrl(url);
-        let resp = await this.axios.patch(u, data, config);
-        if (resp.status == 401) {
-            await this.renewAccessToken();
-            return this.patch(u, data, config);
-        }
-        return resp;
+    patch(url, data, config) {
+        const path = this.processUrl(url);
+        return authRequest(this, path, () => this.axios.patch(path, data, config));
     }
 
-    async delete(url, config) {
-        let u = this.processUrl(url);
-        let resp = await this.axios.delete(u, config);
-        if (resp.status == 401) {
-            await this.renewAccessToken();
-            return this.delete(u, config);
-        }
-        return resp;
+    delete(url, config) {
+        const path = this.processUrl(url);
+        return authRequest(this, path, () => this.axios.delete(path, config));
     }
 
     async login(username, password, code) {
@@ -274,7 +231,7 @@ class VX {
         if (status == 200) {
             return;
         }
-        throw data.error.message;
+        throw data?.error?.message || (typeof data === "string" && data) || "Login failed";
     }
 
     async logout() {
@@ -288,7 +245,7 @@ class VX {
     }
 
     async setSelectedLanguage(language) {
-        let resp = await this.post("/?_entry=setLanguage", {
+        let resp = await this.post("/User/change-language", {
             language
         });
 
@@ -350,28 +307,29 @@ class VX {
     }
 
     forgotPassword(username, email) {
-        return this.post("/?_entry=forgotPassword", {
+        return this.post("/auth/forgot-password", {
             username,
             email
         });
     }
 
     resetPassword(password, token) {
-        return this.post("/?_entry=resetPassword", {
+        return this.post("/auth/reset-password", {
             password,
             token
         });
     }
 
     addMyFavorite(label, path) {
-        return this.post("/?_entry=addMyFavorite", {
+        return this.post("/User/add-favorite", {
             label,
             path
         });
     }
 
     removeMyFavorite(path) {
-        return this.post("/?_entry=removeMyFavorite", { path });
+        const favorite = this.favs.find(item => item.link === path);
+        if (favorite) return this.post("/User/remove-favorite", { id: favorite.id });
     }
 
     loadScript(url) {

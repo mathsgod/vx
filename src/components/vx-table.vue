@@ -208,34 +208,33 @@ export default {
       this.reload();
     },
     async reload() {
+      const request = this.tableRequest = {};
       this.loading = true;
-
-      let { data, status } = await this.$vx.get(this.remote, {
-        params: {
-          metadata: this.metadata,
-          page: this.page,
-          per_page: this.pagination ? this.localPerPage : null,
-          sort: this.sort,
-          search: this.search,
-          filter: this.filters,
-        },
-      });
-
-      this.loading = false;
-
-      if (status == 401) {
-        this.$router.push("/");
-        return;
+      try {
+        const { data, status } = await this.$vx.get(this.remote, {
+          params: {
+            metadata: this.metadata,
+            page: this.page,
+            per_page: this.pagination ? this.localPerPage : null,
+            sort: this.sort,
+            search: this.search,
+            filter: this.filters,
+          },
+        });
+        if (request !== this.tableRequest || this._isDestroyed) return;
+        if (status === 401) return;
+        if (status !== 200 || !Array.isArray(data?.data)) {
+          this.$message.error(data?.error?.message || "Could not load records (" + status + ")");
+          return;
+        }
+        this.total = Math.ceil(data.total / this.localPerPage);
+        this.total_entries = data.total;
+        this.data = data.data;
+      } catch {
+        if (request === this.tableRequest && !this._isDestroyed) this.$message.error("Could not load records");
+      } finally {
+        if (request === this.tableRequest) this.loading = false;
       }
-
-      if (status != 200) {
-        this.$alert(data.error.message, { type: "error" });
-        return;
-      }
-
-      this.total = Math.ceil(data.total / this.localPerPage);
-      this.total_entries = data.total;
-      this.data = data.data;
     },
   },
 };
